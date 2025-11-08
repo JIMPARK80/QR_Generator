@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR 코드 생성기</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        .file-info {
+            margin-top: 8px;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .result {
+            margin-top: 30px;
+            text-align: center;
+            display: none;
+        }
+        
+        .result.show {
+            display: block;
+        }
+        
+        .qr-image {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            margin: 20px 0;
+        }
+        
+        .download-btn {
+            margin-top: 15px;
+            background: #28a745;
+        }
+        
+        .download-btn:hover {
+            background: #218838;
+        }
+        
+        .error {
+            color: #dc3545;
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8d7da;
+            border-radius: 5px;
+            display: none;
+        }
+        
+        .error.show {
+            display: block;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #667eea;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .loading.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔗 QR 코드 생성기</h1>
+        
+        <form id="qrForm">
+            <div class="form-group">
+                <label for="text">변환할 링크 또는 텍스트:</label>
+                <input type="text" id="text" name="text" placeholder="https://example.com 또는 텍스트 입력" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="logo">로고 이미지 (선택사항):</label>
+                <input type="file" id="logo" name="logo" accept="image/*">
+                <div class="file-info" id="fileInfo"></div>
+            </div>
+            
+            <button type="submit">🚀 QR 코드 생성</button>
+        </form>
+        
+        <div class="error" id="error"></div>
+        <div class="loading" id="loading">QR 코드 생성 중...</div>
+        
+        <div class="result" id="result">
+            <h2>생성된 QR 코드</h2>
+            <img id="qrImage" class="qr-image" alt="QR Code">
+            <button class="download-btn" id="downloadBtn">💾 다운로드</button>
+        </div>
+    </div>
+    
+    <script>
+        const form = document.getElementById('qrForm');
+        const logoInput = document.getElementById('logo');
+        const fileInfo = document.getElementById('fileInfo');
+        const errorDiv = document.getElementById('error');
+        const loadingDiv = document.getElementById('loading');
+        const resultDiv = document.getElementById('result');
+        const qrImage = document.getElementById('qrImage');
+        const downloadBtn = document.getElementById('downloadBtn');
+        
+        // 파일 선택 시 파일명 표시
+        logoInput.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                fileInfo.textContent = `✅ 선택됨: ${e.target.files[0].name}`;
+            } else {
+                fileInfo.textContent = '';
+            }
+        });
+        
+        // 폼 제출
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const text = document.getElementById('text').value.trim();
+            if (!text) {
+                showError('변환할 링크나 텍스트를 입력하세요.');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('text', text);
+            
+            if (logoInput.files.length > 0) {
+                formData.append('logo', logoInput.files[0]);
+            }
+            
+            // UI 업데이트
+            hideError();
+            hideResult();
+            showLoading();
+            form.querySelector('button').disabled = true;
+            
+            try {
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    qrImage.src = data.image;
+                    showResult();
+                } else {
+                    showError(data.error || 'QR 코드 생성에 실패했습니다.');
+                }
+            } catch (error) {
+                showError('서버 오류가 발생했습니다: ' + error.message);
+            } finally {
+                hideLoading();
+                form.querySelector('button').disabled = false;
+            }
+        });
+        
+        // 다운로드 버튼
+        downloadBtn.addEventListener('click', function() {
+            const link = document.createElement('a');
+            link.href = qrImage.src;
+            link.download = 'qrcode.png';
+            link.click();
+        });
+        
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+        }
+        
+        function hideError() {
+            errorDiv.classList.remove('show');
+        }
+        
+        function showLoading() {
+            loadingDiv.classList.add('show');
+        }
+        
+        function hideLoading() {
+            loadingDiv.classList.remove('show');
+        }
+        
+        function showResult() {
+            resultDiv.classList.add('show');
+        }
+        
+        function hideResult() {
+            resultDiv.classList.remove('show');
+        }
+    </script>
+</body>
+</html>
+

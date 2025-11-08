@@ -1,0 +1,7 @@
+QR_Generator.py
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+
